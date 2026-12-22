@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JonoJivan — Admin Portal</title>
+<style>
+  :root{
+    --brand:#27378F; --brand-dark:#1E2B73; --brand-tint:#EEF1FA;
+    --accent:#F68C1E; --accent-tint:#FDEBD2;
+    --ink:#0F172A; --muted:#64748B; --faint:#94A3B8;
+    --border:#E6EAF0; --bg:#F4F6FB; --surface:#FFFFFF;
+    --green:#16A34A; --green-tint:#DCFCE7; --red:#DC2626; --red-tint:#FEE2E2;
+    --amber:#F59E0B; --amber-tint:#FEF3C7; --radius:16px;
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.04);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer;border:none;background:none}
+  input,select,textarea{font-family:inherit;font-size:15px}
+  .hidden{display:none!important}
+  a{color:var(--brand)}
+
+  /* ---------- Login ---------- */
+  #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(140deg,#27378F,#1E2B73)}
+  .login-card{background:#fff;border-radius:22px;padding:40px 34px;width:100%;max-width:410px;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+  .login-logo{width:76px;height:76px;border-radius:20px;background:var(--brand-tint);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:36px}
+  .login-card h1{text-align:center;font-size:23px;color:var(--brand);letter-spacing:-.4px}
+  .login-card p.sub{text-align:center;color:var(--muted);font-size:14px;margin-top:5px;margin-bottom:26px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .field input{width:100%;height:50px;border:1.5px solid var(--border);border-radius:12px;padding:0 14px;color:var(--ink)}
+  .field input:focus{outline:none;border-color:var(--brand)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:15px;width:100%;transition:opacity .15s,transform .05s}
+  .btn:hover{opacity:.93}.btn:active{transform:scale(.99)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn-accent{background:var(--accent)}
+  .btn-ghost{background:var(--brand-tint);color:var(--brand)}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-danger{background:var(--red-tint);color:var(--red)}
+  .btn-sm{height:38px;font-size:13px;padding:0 14px;width:auto;border-radius:10px}
+  .err{background:var(--red-tint);color:var(--red);padding:10px 14px;border-radius:10px;font-size:13.5px;margin-bottom:14px}
+
+  /* ---------- Shell ---------- */
+  #app{min-height:100vh;display:flex;flex-direction:column}
+  .topbar{background:var(--brand);color:#fff;padding:0 20px;height:62px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:30}
+  .topbar .logo{width:38px;height:38px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .topbar .title{font-weight:800;font-size:17px;letter-spacing:-.2px}
+  .topbar .title small{display:block;font-weight:600;font-size:11px;color:#C7D2FE;letter-spacing:0}
+  .topbar .spacer{flex:1}
+  .nav{display:flex;gap:2px;background:var(--surface);border-bottom:1px solid var(--border);padding:0 12px;position:sticky;top:62px;z-index:20;overflow-x:auto}
+  .nav button{padding:15px 18px;font-weight:700;font-size:14px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px}
+  .nav button .dot{background:var(--accent);color:#fff;font-size:11px;font-weight:800;border-radius:999px;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+  .nav button.active{color:var(--brand);border-bottom-color:var(--brand)}
+  main{padding:22px 20px;max-width:1120px;margin:0 auto;width:100%}
+  .section-title{font-size:16px;font-weight:800;margin:4px 0 14px}
+
+  /* ---------- Stats ---------- */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:26px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .stat .top{display:flex;align-items:center;justify-content:space-between}
+  .stat .ico{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;background:var(--brand-tint)}
+  .stat .lbl{font-size:12.5px;font-weight:700;color:var(--muted);margin-top:12px}
+  .stat .val{font-size:27px;font-weight:800;color:var(--ink);margin-top:3px;letter-spacing:-.6px}
+  .stat .val.accent{color:var(--accent)}
+
+  /* ---------- Cards / toolbar ---------- */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .toolbar input[type=text],.toolbar select{height:44px;border:1.5px solid var(--border);border-radius:11px;padding:0 13px;background:#fff;color:var(--ink)}
+  .toolbar input[type=text]{flex:1;min-width:180px}
+  .toolbar input:focus,.toolbar select:focus{outline:none;border-color:var(--brand)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .chip{padding:8px 15px;border-radius:999px;background:#fff;border:1.5px solid var(--border);font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+
+  /* rows */
+  .row{display:flex;align-items:center;gap:13px;padding:15px 18px;border-bottom:1px solid var(--border);cursor:pointer}
+  .row:last-child{border-bottom:none}
+  .row:hover{background:var(--brand-tint)}
+  .avatar{width:44px;height:44px;border-radius:12px;background:var(--brand-tint);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand);font-size:16px;flex-shrink:0}
+  .row .meta{flex:1;min-width:0}
+  .row .t1{font-weight:800;font-size:14.5px}
+  .row .t2{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .right{text-align:right;flex-shrink:0}
+  .row .amt{font-weight:800;font-size:15px}
+  .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;text-transform:capitalize}
+  .b-placed{background:var(--amber-tint);color:#92600B}
+  .b-accepted,.b-picked,.b-arrived{background:var(--brand-tint);color:var(--brand)}
+  .b-delivered,.b-verified{background:var(--green-tint);color:#166534}
+  .b-cancelled,.b-rejected{background:var(--red-tint);color:var(--red)}
+  .b-pending{background:var(--amber-tint);color:#92600B}
+
+  /* products */
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .pcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px;display:flex;flex-direction:column;gap:7px;box-shadow:var(--shadow)}
+  .pcard .emoji{font-size:30px}
+  .pcard .pname{font-weight:800;font-size:14.5px;line-height:1.3}
+  .pcard .punit{font-size:12.5px;color:var(--muted)}
+  .pcard .prow{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+  .pcard .price{font-weight:800;font-size:16px;color:var(--brand)}
+  .pcard .mrp{font-size:13px;color:var(--faint);text-decoration:line-through}
+  .pcard .pactions{display:flex;gap:8px;margin-top:auto;padding-top:8px}
+  .stock-tag{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px}
+  .in{background:var(--green-tint);color:#166534}.out{background:var(--red-tint);color:var(--red)}
+  .cat-head{font-size:14px;font-weight:800;color:var(--muted);margin:22px 0 11px;display:flex;align-items:center;gap:8px}
+
+  /* ---------- Modal ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+  @media(min-width:640px){.overlay{align-items:center;padding:20px}}
+  .modal{background:#fff;width:100%;max-width:540px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0}
+  @media(min-width:640px){.modal{border-radius:20px}}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border);position:sticky;top:0;background:#fff;z-index:2}
+  .modal-head h3{font-size:18px;font-weight:800}
+  .modal-body{padding:22px}
+  .x{width:36px;height:36px;border-radius:50%;background:var(--bg);font-size:18px;color:var(--muted);display:flex;align-items:center;justify-content:center}
+  .drow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:14px;border-bottom:1px dashed var(--border)}
+  .drow .k{color:var(--muted)}.drow .v{font-weight:700;text-align:right}
+  .item-line{display:flex;justify-content:space-between;padding:8px 0;font-size:14px}
+  .mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 18px}
+  .mini{background:var(--bg);border-radius:12px;padding:14px;text-align:center}
+  .mini .n{font-size:22px;font-weight:800;color:var(--brand)}
+  .mini .n.accent{color:var(--accent)}
+  .mini .l{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
+  .docs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  .doc{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg)}
+  .doc .cap{font-size:11.5px;font-weight:700;color:var(--muted);padding:7px 10px}
+  .doc img{width:100%;height:120px;object-fit:cover;display:block;background:#eef1fa}
+  .doc .none{height:120px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:13px}
+
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+  .form-grid .full{grid-column:1/-1}
+  .form-grid label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:5px}
+  .form-grid input,.form-grid select,.form-grid textarea{width:100%;border:1.5px solid var(--border);border-radius:11px;padding:11px 13px;color:var(--ink)}
+  .form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus{outline:none;border-color:var(--brand)}
+  .switch{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}
+  .switch input{width:20px;height:20px}
+  .empty{text-align:center;color:var(--muted);padding:50px 20px;font-size:14.5px}
+  .loading{text-align:center;color:var(--muted);padding:44px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <div class="login-card">
+    <div class="login-logo">🛒</div>
+    <h1>JonoJivan Admin</h1>
+    <p class="sub">Sign in to manage your store</p>
+    <div id="loginErr" class="err hidden"></div>
+    <form id="loginForm">
+      <div class="field"><label>Email</label>
+        <input type="email" id="email" autocomplete="username" required placeholder="store@jonojivangrocery.in" /></div>
+      <div class="field"><label>Password</label>
+        <input type="password" id="password" autocomplete="current-password" required placeholder="••••••••" /></div>
+      <button type="submit" class="btn" id="loginBtn">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="logo">🛒</div>
+    <div class="title">JonoJivan<small>Admin Portal</small></div>
+    <div class="spacer"></div>
+    <button class="btn btn-sm btn-ghost" id="refreshBtn">↻ Refresh</button>
+    <button class="btn btn-sm" style="background:rgba(255,255,255,.15);width:auto" id="logoutBtn">Logout</button>
+  </div>
+  <nav class="nav">
+    <button data-tab="dashboard" class="active">Dashboard</button>
+    <button data-tab="orders">Orders</button>
+    <button data-tab="products">Products</button>
+    <button data-tab="riders">Riders <span class="dot hidden" id="riderDot">0</span></button>
+  </nav>
+  <main>
+    <section id="tab-dashboard">
+      <div class="stats" id="statCards"></div>
+      <div class="section-title">Recent orders</div>
+      <div class="card" id="recentOrders"><div class="loading">Loading…</div></div>
+    </section>
+
+    <section id="tab-orders" class="hidden">
+      <div class="chips" id="orderFilters"></div>
+      <div class="card" id="ordersList"><div class="loading">Loading…</div></div>
+    </section>
+
+    <section id="tab-products" class="hidden">
+      <div class="toolbar">
+        <input type="text" id="prodSearch" placeholder="Search products…" />
+        <select id="prodCat"><option value="">All categories</option></select>
+        <button class="btn btn-sm btn-accent" id="addProdBtn">+ Add product</button>
+      </div>
+      <div id="productsWrap"><div class="loading">Loading…</div></div>
+    </section>
+
+    <section id="tab-riders" class="hidden">
+      <div class="chips" id="riderFilters"></div>
+      <div class="card" id="ridersList"><div class="loading">Loading…</div></div>
+    </section>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://fygfboslcafbtirpdget.supabase.co";
+const SUPABASE_KEY = "sb_publishable_MWT9MyOOeF2nEPGBVQHN7w_aoWfahux";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const STATUSES = ["placed","accepted","picked","arrived","delivered","cancelled"];
+const money = n => "₹" + Number(n||0).toLocaleString("en-IN");
+const $ = id => document.getElementById(id);
+const initials = s => (s||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+
+let STATE = { categories:[], products:[], orders:[], riders:[], riderStats:{}, orderFilter:"all", riderFilter:"all" };
+
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
+
+/* ---------- Auth ---------- */
+async function init(){
+  const { data:{ session } } = await sb.auth.getSession();
+  session ? showApp() : showLogin();
+}
+function showLogin(){ $("login").classList.remove("hidden"); $("app").classList.add("hidden"); }
+function showApp(){ $("login").classList.add("hidden"); $("app").classList.remove("hidden"); loadAll(); }
+
+$("loginForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const btn=$("loginBtn"), errBox=$("loginErr"); errBox.classList.add("hidden");
+  btn.disabled=true; btn.textContent="Signing in…";
+  const { error } = await sb.auth.signInWithPassword({ email:$("email").value.trim(), password:$("password").value });
+  btn.disabled=false; btn.textContent="Sign in";
+  if(error){ errBox.textContent=error.message||"Sign in failed"; errBox.classList.remove("hidden"); return; }
+  showApp();
+});
+$("logoutBtn").addEventListener("click", async ()=>{ await sb.auth.signOut(); showLogin(); });
+$("refreshBtn").addEventListener("click", loadAll);
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll(".nav button").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    ["dashboard","orders","products","riders"].forEach(t=>$("tab-"+t).classList.toggle("hidden", t!==b.dataset.tab));
+  });
+});
+
+/* ---------- Load ---------- */
+async function loadAll(){
+  const [cats, prods, ords, riders] = await Promise.all([
+    sb.from("categories").select("*").order("sort_order"),
+    sb.from("products").select("*").order("sort_order"),
+    sb.from("orders").select("*").order("placed_at",{ascending:false}).limit(1000),
+    sb.from("riders").select("*").order("created_at",{ascending:false}),
+  ]);
+  STATE.categories = cats.data||[];
+  STATE.products = prods.data||[];
+  STATE.orders = ords.data||[];
+  STATE.riders = riders.data||[];
+  computeRiderStats();
+  renderDashboard(); renderOrderFilters(); renderOrders(); renderProdCatOptions(); renderProducts();
+  renderRiderFilters(); renderRiders(); renderRiderDot();
+}
+function computeRiderStats(){
+  const m={};
+  STATE.riders.forEach(r=>m[r.id]={deliveries:0,earnings:0});
+  STATE.orders.forEach(o=>{
+    if(o.rider_id && m[o.rider_id] && o.status==="delivered"){
+      m[o.rider_id].deliveries++;
+      m[o.rider_id].earnings += Number(o.payout||0);
+    }
+  });
+  STATE.riderStats=m;
+}
+
+/* ---------- Dashboard ---------- */
+function isToday(ts){ if(!ts)return false; return new Date(ts).toDateString()===new Date().toDateString(); }
+function renderDashboard(){
+  const today = STATE.orders.filter(o=>isToday(o.placed_at));
+  const revenue = today.filter(o=>o.status!=="cancelled").reduce((s,o)=>s+Number(o.total||0),0);
+  const pending = STATE.orders.filter(o=>["placed","accepted","picked","arrived"].includes(o.status)).length;
+  const pendingRiders = STATE.riders.filter(r=>r.verification!=="verified").length;
+  const cards = [
+    ["🧾","Today's orders", today.length, false],
+    ["💰","Today's revenue", money(revenue), true],
+    ["⏳","Pending orders", pending, false],
+    ["📦","Total products", STATE.products.length, false],
+    ["🛵","Total riders", STATE.riders.length, false],
+    ["🔔","Rider approvals", pendingRiders, true],
+  ];
+  $("statCards").innerHTML = cards.map(([i,l,v,a])=>
+    `<div class="stat"><div class="top"><div class="ico">${i}</div></div><div class="lbl">${l}</div><div class="val ${a?'accent':''}">${v}</div></div>`).join("");
+  const recent = STATE.orders.slice(0,8);
+  $("recentOrders").innerHTML = recent.length ? recent.map(orderRow).join("") : `<div class="empty">No orders yet.</div>`;
+  bindRows($("recentOrders"), openOrder);
+}
+
+/* ---------- Orders ---------- */
+function orderRow(o){
+  return `<div class="row" data-id="${o.id}">
+    <div class="avatar">${initials(o.customer_name)}</div>
+    <div class="meta"><div class="t1">#${o.code||o.id.slice(0,6)}</div>
+      <div class="t2">${o.customer_name||"Customer"} · ${o.customer_phone||"—"}</div></div>
+    <div class="right"><div class="amt">${money(o.total)}</div>
+      <div style="margin-top:5px"><span class="badge b-${o.status}">${o.status}</span></div></div>
+  </div>`;
+}
+function bindRows(root, fn){ root.querySelectorAll(".row").forEach(r=>r.addEventListener("click",()=>fn(r.dataset.id))); }
+function renderOrderFilters(){
+  const counts={}; STATE.orders.forEach(o=>counts[o.status]=(counts[o.status]||0)+1);
+  const chips=["all",...STATUSES];
+  $("orderFilters").innerHTML = chips.map(s=>{
+    const n = s==="all"?STATE.orders.length:(counts[s]||0);
+    return `<button class="chip ${STATE.orderFilter===s?'on':''}" data-f="${s}">${s==="all"?"All":s} (${n})</button>`;
+  }).join("");
+  $("orderFilters").querySelectorAll(".chip").forEach(c=>c.addEventListener("click",()=>{STATE.orderFilter=c.dataset.f;renderOrderFilters();renderOrders();}));
+}
+function renderOrders(){
+  let list = STATE.orderFilter==="all"?STATE.orders:STATE.orders.filter(o=>o.status===STATE.orderFilter);
+  $("ordersList").innerHTML = list.length ? list.map(orderRow).join("") : `<div class="empty">No orders in this filter.</div>`;
+  bindRows($("ordersList"), openOrder);
+}
+async function openOrder(id){
+  const o = STATE.orders.find(x=>x.id===id); if(!o)return;
+  const { data:items } = await sb.from("order_items").select("*").eq("order_id", id);
+  const rider = o.rider_id ? STATE.riders.find(r=>r.id===o.rider_id) : null;
+  const itemsHtml = (items||[]).map(it=>`<div class="item-line"><span>${it.name} × ${it.qty}</span><span style="font-weight:700">${money(it.price*it.qty)}</span></div>`).join("")
+    || `<div class="empty" style="padding:16px">No items recorded.</div>`;
+  const statusOpts = STATUSES.map(s=>`<option value="${s}" ${s===o.status?'selected':''}>${s}</option>`).join("");
+  openModal(`Order #${o.code||o.id.slice(0,6)}`, `
+    <div class="drow"><span class="k">Customer</span><span class="v">${o.customer_name||"—"}</span></div>
+    <div class="drow"><span class="k">Phone</span><span class="v">${o.customer_phone||"—"}</span></div>
+    <div class="drow"><span class="k">Address</span><span class="v">${o.address_text||"—"}</span></div>
+    <div class="drow"><span class="k">Payment</span><span class="v">${o.payment_mode||"COD"}</span></div>
+    <div class="drow"><span class="k">Rider</span><span class="v">${rider?rider.name:"Not assigned"}</span></div>
+    <div class="drow"><span class="k">Placed</span><span class="v">${o.placed_at?new Date(o.placed_at).toLocaleString("en-IN"):"—"}</span></div>
+    <div style="margin:16px 0 6px;font-weight:800;font-size:14px">Items</div>${itemsHtml}
+    <div class="drow" style="margin-top:8px"><span class="k">Subtotal</span><span class="v">${money(o.subtotal)}</span></div>
+    <div class="drow"><span class="k">Delivery fee</span><span class="v">${money(o.delivery_fee)}</span></div>
+    <div class="drow" style="font-size:16px"><span class="k" style="font-weight:800;color:var(--ink)">Total</span><span class="v" style="color:var(--brand)">${money(o.total)}</span></div>
+    <div style="margin-top:18px"><label style="font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px">Update status</label>
+      <div style="display:flex;gap:10px"><select id="ordStatus" style="flex:1;border:1.5px solid var(--border);border-radius:11px;padding:11px 13px">${statusOpts}</select>
+      <button class="btn btn-sm" id="saveStatus" style="width:auto">Save</button></div></div>`);
+  $("saveStatus").addEventListener("click", async ()=>{
+    const ns=$("ordStatus").value;
+    const { error } = await sb.from("orders").update({status:ns}).eq("id",id);
+    if(error){ toast("Error: "+error.message); return; }
+    o.status=ns; computeRiderStats(); closeModal(); renderDashboard(); renderOrderFilters(); renderOrders(); renderRiders(); toast("Order updated");
+  });
+}
+
+/* ---------- Products ---------- */
+function renderProdCatOptions(){
+  const sel=$("prodCat"), cur=sel.value;
+  sel.innerHTML = `<option value="">All categories</option>`+STATE.categories.map(c=>`<option value="${c.id}">${c.emoji||""} ${c.name}</option>`).join("");
+  sel.value=cur;
+}
+function catName(id){ const c=STATE.categories.find(x=>x.id===id); return c?`${c.emoji||""} ${c.name}`:"Uncategorized"; }
+function renderProducts(){
+  const q=($("prodSearch").value||"").toLowerCase(), catF=$("prodCat").value;
+  let list=STATE.products.filter(p=>(!q||(p.name||"").toLowerCase().includes(q))&&(!catF||p.category_id===catF));
+  const wrap=$("productsWrap");
+  if(!list.length){ wrap.innerHTML=`<div class="empty">No products found.</div>`; return; }
+  const groups={}; list.forEach(p=>(groups[p.category_id]=groups[p.category_id]||[]).push(p));
+  const order=STATE.categories.map(c=>c.id).filter(id=>groups[id]);
+  Object.keys(groups).forEach(id=>{ if(!order.includes(id))order.push(id); });
+  wrap.innerHTML = order.map(cid=>`<div class="cat-head">${catName(cid)} <span style="color:var(--faint);font-weight:600">(${groups[cid].length})</span></div>
+    <div class="pgrid">${groups[cid].map(pcard).join("")}</div>`).join("");
+  wrap.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>openProduct(b.dataset.edit)));
+  wrap.querySelectorAll("[data-stock]").forEach(b=>b.addEventListener("click",()=>toggleStock(b.dataset.stock)));
+}
+function pcard(p){
+  return `<div class="pcard"><div class="emoji">${p.emoji||"📦"}</div>
+    <div class="pname">${p.name}</div><div class="punit">${p.unit||""}</div>
+    <div class="prow"><span class="price">${money(p.price)}</span>${p.mrp&&p.mrp>p.price?`<span class="mrp">${money(p.mrp)}</span>`:""}</div>
+    <div><span class="stock-tag ${p.in_stock?'in':'out'}">${p.in_stock?'In stock':'Out of stock'}</span></div>
+    <div class="pactions">
+      <button class="btn btn-sm btn-ghost" data-edit="${p.id}" style="flex:1">Edit</button>
+      <button class="btn btn-sm ${p.in_stock?'btn-danger':''}" data-stock="${p.id}" style="flex:1;${p.in_stock?'':'background:var(--green-tint);color:#166534'}">${p.in_stock?'Mark out':'Mark in'}</button>
+    </div></div>`;
+}
+async function toggleStock(id){
+  const p=STATE.products.find(x=>x.id===id); if(!p)return;
+  const { error } = await sb.from("products").update({in_stock:!p.in_stock}).eq("id",id);
+  if(error){ toast("Error: "+error.message); return; }
+  p.in_stock=!p.in_stock; renderProducts(); toast("Stock updated");
+}
+function openProduct(id){
+  const p = id ? STATE.products.find(x=>x.id===id) : null;
+  const catOpts = STATE.categories.map(c=>`<option value="${c.id}" ${p&&p.category_id===c.id?'selected':''}>${c.emoji||""} ${c.name}</option>`).join("");
+  openModal(p?"Edit product":"Add product", `
+    <div class="form-grid">
+      <div class="full"><label>Product name</label><input id="f_name" value="${p?esc(p.name):""}" placeholder="e.g. Tomato"/></div>
+      <div class="full"><label>Category</label><select id="f_cat">${catOpts}</select></div>
+      <div><label>Price (₹)</label><input id="f_price" type="number" step="0.01" value="${p?p.price:""}"/></div>
+      <div><label>MRP (₹)</label><input id="f_mrp" type="number" step="0.01" value="${p&&p.mrp?p.mrp:""}"/></div>
+      <div><label>Unit</label><input id="f_unit" value="${p?esc(p.unit||""):""}" placeholder="e.g. 1 kg"/></div>
+      <div><label>Emoji</label><input id="f_emoji" value="${p?esc(p.emoji||""):""}" placeholder="🍅"/></div>
+      <div class="full"><label>Description</label><textarea id="f_desc" rows="2" placeholder="Optional">${p?escT(p.description||""):""}</textarea></div>
+      <div class="full"><label class="switch"><input type="checkbox" id="f_stock" ${!p||p.in_stock?'checked':''}/> In stock</label></div>
+      <div class="full"><label class="switch"><input type="checkbox" id="f_best" ${p&&p.bestseller?'checked':''}/> Bestseller</label></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      ${p?`<button class="btn btn-danger" id="delProd" style="width:auto">Delete</button>`:""}
+      <button class="btn" id="saveProd" style="flex:1">${p?"Save changes":"Add product"}</button>
+    </div>`);
+  $("saveProd").addEventListener("click",()=>saveProduct(id));
+  if(p) $("delProd").addEventListener("click",()=>deleteProduct(id));
+}
+async function saveProduct(id){
+  const rec={ name:$("f_name").value.trim(), category_id:$("f_cat").value,
+    price:parseFloat($("f_price").value)||0, mrp:$("f_mrp").value?parseFloat($("f_mrp").value):null,
+    unit:$("f_unit").value.trim(), emoji:$("f_emoji").value.trim(), description:$("f_desc").value.trim(),
+    in_stock:$("f_stock").checked, bestseller:$("f_best").checked };
+  if(!rec.name){ toast("Enter a product name"); return; }
+  if(!rec.category_id){ toast("Select a category"); return; }
+  let res = id ? await sb.from("products").update(rec).eq("id",id).select().single()
+              : await sb.from("products").insert(rec).select().single();
+  if(res.error){ toast("Error: "+res.error.message); return; }
+  if(id){ const i=STATE.products.findIndex(x=>x.id===id); STATE.products[i]=res.data; } else STATE.products.push(res.data);
+  closeModal(); renderProducts(); renderDashboard(); toast(id?"Product saved":"Product added");
+}
+async function deleteProduct(id){
+  if(!confirm("Delete this product? This cannot be undone.")) return;
+  const { error } = await sb.from("products").delete().eq("id",id);
+  if(error){ toast("Error: "+error.message); return; }
+  STATE.products=STATE.products.filter(x=>x.id!==id);
+  closeModal(); renderProducts(); renderDashboard(); toast("Product deleted");
+}
+$("addProdBtn").addEventListener("click",()=>openProduct(null));
+$("prodSearch").addEventListener("input",renderProducts);
+$("prodCat").addEventListener("change",renderProducts);
+
+/* ---------- Riders ---------- */
+function renderRiderDot(){
+  const n=STATE.riders.filter(r=>r.verification!=="verified").length;
+  const d=$("riderDot"); if(n>0){ d.textContent=n; d.classList.remove("hidden"); } else d.classList.add("hidden");
+}
+function renderRiderFilters(){
+  const all=STATE.riders.length;
+  const pend=STATE.riders.filter(r=>r.verification!=="verified").length;
+  const ver=STATE.riders.filter(r=>r.verification==="verified").length;
+  const opts=[["all","All",all],["pending","Pending",pend],["verified","Verified",ver]];
+  $("riderFilters").innerHTML = opts.map(([k,l,n])=>`<button class="chip ${STATE.riderFilter===k?'on':''}" data-f="${k}">${l} (${n})</button>`).join("");
+  $("riderFilters").querySelectorAll(".chip").forEach(c=>c.addEventListener("click",()=>{STATE.riderFilter=c.dataset.f;renderRiderFilters();renderRiders();}));
+}
+function renderRiders(){
+  let list=STATE.riders;
+  if(STATE.riderFilter==="pending") list=list.filter(r=>r.verification!=="verified");
+  else if(STATE.riderFilter==="verified") list=list.filter(r=>r.verification==="verified");
+  $("ridersList").innerHTML = list.length ? list.map(riderRow).join("") : `<div class="empty">No riders here yet.</div>`;
+  bindRows($("ridersList"), openRider);
+}
+function riderRow(r){
+  const st=STATE.riderStats[r.id]||{deliveries:0,earnings:0};
+  const v = r.verification==="verified"?"verified":(r.verification==="rejected"?"rejected":"pending");
+  return `<div class="row" data-id="${r.id}">
+    <div class="avatar">${initials(r.name)}</div>
+    <div class="meta"><div class="t1">${r.name||"Unnamed rider"} <span class="badge b-${v}" style="margin-left:4px">${v}</span></div>
+      <div class="t2">${r.phone||"—"} · ${r.city||"—"} · ${r.vehicle_type||""}</div></div>
+    <div class="right"><div class="amt">${money(st.earnings)}</div>
+      <div class="t2" style="text-align:right">${st.deliveries} deliveries</div></div>
+  </div>`;
+}
+function docBox(label, url){
+  return `<div class="doc"><div class="cap">${label}</div>${url?`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${label}" loading="lazy"/></a>`:`<div class="none">Not uploaded</div>`}</div>`;
+}
+function openRider(id){
+  const r=STATE.riders.find(x=>x.id===id); if(!r)return;
+  const st=STATE.riderStats[id]||{deliveries:0,earnings:0};
+  const v = r.verification==="verified"?"verified":(r.verification==="rejected"?"rejected":"pending");
+  const actions = v==="verified"
+    ? `<button class="btn btn-danger" id="rvReject" style="flex:1">Suspend</button>`
+    : `<button class="btn btn-danger" id="rvReject" style="flex:1">Reject</button><button class="btn btn-green" id="rvApprove" style="flex:1">Approve</button>`;
+  openModal(r.name||"Rider", `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+      <div class="avatar" style="width:54px;height:54px;font-size:19px">${initials(r.name)}</div>
+      <div><div style="font-weight:800;font-size:17px">${r.name||"Unnamed"} <span class="badge b-${v}">${v}</span></div>
+      <div style="color:var(--muted);font-size:13.5px;margin-top:2px">${r.phone||"—"}</div></div>
+    </div>
+    <div class="mini-stats">
+      <div class="mini"><div class="n">${st.deliveries}</div><div class="l">Deliveries</div></div>
+      <div class="mini"><div class="n accent">${money(st.earnings)}</div><div class="l">Total earnings</div></div>
+    </div>
+    <div class="drow"><span class="k">City</span><span class="v">${r.city||"—"}</span></div>
+    <div class="drow"><span class="k">Vehicle</span><span class="v">${r.vehicle_type||"—"} · ${r.vehicle_number||"—"}</span></div>
+    <div class="drow"><span class="k">Joined</span><span class="v">${r.created_at?new Date(r.created_at).toLocaleDateString("en-IN"):"—"}</span></div>
+    <div style="margin:18px 0 8px;font-weight:800;font-size:14px">Documents</div>
+    <div class="docs">
+      ${docBox("ID proof", r.id_proof_url)}
+      ${docBox("Driving licence", r.license_url)}
+      ${docBox("Vehicle RC", r.rc_url)}
+      ${docBox("Selfie", r.selfie_url)}
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">${actions}</div>`);
+  const setV = async (val, msg)=>{
+    const { error } = await sb.from("riders").update({verification:val}).eq("id",id);
+    if(error){ toast("Error: "+error.message); return; }
+    r.verification=val; closeModal(); renderRiders(); renderRiderFilters(); renderRiderDot(); renderDashboard(); toast(msg);
+  };
+  if($("rvApprove")) $("rvApprove").addEventListener("click",()=>setV("verified","Rider approved"));
+  if($("rvReject")) $("rvReject").addEventListener("click",()=>{ if(confirm("Reject / suspend this rider?")) setV("rejected", v==="verified"?"Rider suspended":"Rider rejected"); });
+}
+
+/* ---------- Modal + utils ---------- */
+function openModal(title, bodyHtml){
+  $("modalRoot").innerHTML = `<div class="overlay"><div class="modal">
+    <div class="modal-head"><h3>${title}</h3><button class="x" id="modalX">×</button></div>
+    <div class="modal-body">${bodyHtml}</div></div></div>`;
+  $("modalX").addEventListener("click", closeModal);
+  $("modalRoot").querySelector(".overlay").addEventListener("click", e=>{ if(e.target.classList.contains("overlay")) closeModal(); });
+}
+function closeModal(){ $("modalRoot").innerHTML=""; }
+function esc(s){ return (s||"").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+function escT(s){ return (s||"").replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+init();
+</script>
+</body>
+</html>
