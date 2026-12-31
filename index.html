@@ -96,6 +96,9 @@
   .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
   .pcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px;display:flex;flex-direction:column;gap:7px;box-shadow:var(--shadow)}
   .pcard .emoji{font-size:30px}
+  .pcard .pimg{width:100%;height:116px;object-fit:cover;border-radius:11px;background:var(--brand-tint)}
+  .pcard .pemoji{width:100%;height:116px;border-radius:11px;background:var(--brand-tint);display:flex;align-items:center;justify-content:center;font-size:44px}
+  .warnbar{background:var(--amber-tint);color:#92600B;font-size:13.5px;font-weight:700;padding:11px 20px;text-align:center;border-bottom:1px solid #F3E2B0}
   .pcard .pname{font-weight:800;font-size:14.5px;line-height:1.3}
   .pcard .punit{font-size:12.5px;color:var(--muted)}
   .pcard .prow{display:flex;align-items:baseline;gap:8px;margin-top:2px}
@@ -169,20 +172,24 @@
     <button class="btn btn-sm btn-ghost" id="refreshBtn">↻ Refresh</button>
     <button class="btn btn-sm" style="background:rgba(255,255,255,.15);width:auto" id="logoutBtn">Logout</button>
   </div>
+  <div class="warnbar hidden" id="notVendorWarn">⚠️ This account isn't an approved vendor, so orders and products can't be edited. Sign in with a vendor account.</div>
   <nav class="nav">
     <button data-tab="dashboard" class="active">Dashboard</button>
     <button data-tab="orders">Orders</button>
     <button data-tab="products">Products</button>
     <button data-tab="riders">Riders <span class="dot hidden" id="riderDot">0</span></button>
+    <button data-tab="vendors">Vendors <span class="dot hidden" id="vendorNavDot">0</span></button>
   </nav>
   <main>
     <section id="tab-dashboard">
       <div class="stats" id="statCards"></div>
+      <div id="leaderboards"></div>
       <div class="section-title">Recent orders</div>
       <div class="card" id="recentOrders"><div class="loading">Loading…</div></div>
     </section>
 
     <section id="tab-orders" class="hidden">
+      <div class="toolbar"><input type="text" id="orderSearch" placeholder="Search by code, name or phone…" /></div>
       <div class="chips" id="orderFilters"></div>
       <div class="card" id="ordersList"><div class="loading">Loading…</div></div>
     </section>
@@ -191,6 +198,7 @@
       <div class="toolbar">
         <input type="text" id="prodSearch" placeholder="Search products…" />
         <select id="prodCat"><option value="">All categories</option></select>
+        <select id="prodVendor"><option value="">All vendors</option></select>
         <button class="btn btn-sm btn-accent" id="addProdBtn">+ Add product</button>
       </div>
       <div id="productsWrap"><div class="loading">Loading…</div></div>
@@ -199,6 +207,17 @@
     <section id="tab-riders" class="hidden">
       <div class="chips" id="riderFilters"></div>
       <div class="card" id="ridersList"><div class="loading">Loading…</div></div>
+    </section>
+
+    <section id="tab-vendors" class="hidden">
+      <div class="section-title" style="display:flex;align-items:center;gap:8px">Pending applications <span class="dot hidden" id="reqDot" style="background:var(--accent);color:#fff;font-size:11px;font-weight:800;border-radius:999px;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px">0</span></div>
+      <div class="card" id="requestsList" style="margin-bottom:24px"><div class="loading">Loading…</div></div>
+
+      <div class="toolbar">
+        <div style="flex:1;font-size:13.5px;color:var(--muted)">Approved vendors can sign in to the vendor app and manage the store.</div>
+        <button class="btn btn-sm btn-accent" id="addVendorBtn">+ Add vendor</button>
+      </div>
+      <div class="card" id="vendorsList"><div class="loading">Loading…</div></div>
     </section>
   </main>
 </div>
@@ -216,7 +235,7 @@ const money = n => "₹" + Number(n||0).toLocaleString("en-IN");
 const $ = id => document.getElementById(id);
 const initials = s => (s||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 
-let STATE = { categories:[], products:[], orders:[], riders:[], riderStats:{}, orderFilter:"all", riderFilter:"all" };
+let STATE = { categories:[], products:[], orders:[], riders:[], vendors:[], requests:[], orderItems:[], riderStats:{}, vendorStats:{}, orderFilter:"all", riderFilter:"all", prodVendor:"", myUserId:null };
 
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
 
@@ -245,25 +264,35 @@ document.querySelectorAll(".nav button").forEach(b=>{
   b.addEventListener("click", ()=>{
     document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
     b.classList.add("active");
-    ["dashboard","orders","products","riders"].forEach(t=>$("tab-"+t).classList.toggle("hidden", t!==b.dataset.tab));
+    ["dashboard","orders","products","riders","vendors"].forEach(t=>$("tab-"+t).classList.toggle("hidden", t!==b.dataset.tab));
   });
 });
 
 /* ---------- Load ---------- */
 async function loadAll(){
-  const [cats, prods, ords, riders] = await Promise.all([
+  const { data:{ user } } = await sb.auth.getUser();
+  STATE.myUserId = user ? user.id : null;
+  const [cats, prods, ords, riders, vendors, reqs, items] = await Promise.all([
     sb.from("categories").select("*").order("sort_order"),
     sb.from("products").select("*").order("sort_order"),
     sb.from("orders").select("*").order("placed_at",{ascending:false}).limit(1000),
     sb.from("riders").select("*").order("created_at",{ascending:false}),
+    sb.from("vendors").select("*").order("created_at",{ascending:true}),
+    sb.from("vendor_requests").select("*").order("created_at",{ascending:true}),
+    sb.from("order_items").select("order_id, product_id, price, qty").limit(10000),
   ]);
   STATE.categories = cats.data||[];
   STATE.products = prods.data||[];
   STATE.orders = ords.data||[];
   STATE.riders = riders.data||[];
-  computeRiderStats();
-  renderDashboard(); renderOrderFilters(); renderOrders(); renderProdCatOptions(); renderProducts();
-  renderRiderFilters(); renderRiders(); renderRiderDot();
+  STATE.vendors = vendors.data||[];
+  STATE.requests = reqs.data||[];
+  STATE.orderItems = items.data||[];
+  computeRiderStats(); computeVendorStats();
+  renderDashboard(); renderOrderFilters(); renderOrders(); renderProdCatOptions(); renderProdVendorOptions(); renderProducts();
+  renderRiderFilters(); renderRiders(); renderRiderDot(); renderVendors(); renderRequests();
+  const amVendor = STATE.myUserId && STATE.vendors.some(v=>v.user_id===STATE.myUserId);
+  $("notVendorWarn").classList.toggle("hidden", !!amVendor);
 }
 function computeRiderStats(){
   const m={};
@@ -275,6 +304,20 @@ function computeRiderStats(){
     }
   });
   STATE.riderStats=m;
+}
+function vendorName(uid){ const v=STATE.vendors.find(x=>x.user_id===uid); return v?(v.name||v.email||"Vendor"):"Unassigned"; }
+function computeVendorStats(){
+  const pv={}; STATE.products.forEach(p=>pv[p.id]=p.vendor_id||null);
+  const ost={}; STATE.orders.forEach(o=>ost[o.id]=o.status);
+  const m={}; STATE.vendors.forEach(v=>m[v.user_id]={products:0,orders:new Set(),earnings:0});
+  STATE.products.forEach(p=>{ if(p.vendor_id&&m[p.vendor_id]) m[p.vendor_id].products++; });
+  STATE.orderItems.forEach(it=>{
+    const vid=pv[it.product_id]; if(!vid||!m[vid])return;
+    m[vid].orders.add(it.order_id);
+    if(ost[it.order_id]==="delivered") m[vid].earnings += Number(it.price||0)*Number(it.qty||0);
+  });
+  const out={}; Object.keys(m).forEach(k=>out[k]={products:m[k].products,orders:m[k].orders.size,earnings:m[k].earnings});
+  STATE.vendorStats=out;
 }
 
 /* ---------- Dashboard ---------- */
@@ -294,9 +337,27 @@ function renderDashboard(){
   ];
   $("statCards").innerHTML = cards.map(([i,l,v,a])=>
     `<div class="stat"><div class="top"><div class="ico">${i}</div></div><div class="lbl">${l}</div><div class="val ${a?'accent':''}">${v}</div></div>`).join("");
+  renderLeaderboards();
   const recent = STATE.orders.slice(0,8);
   $("recentOrders").innerHTML = recent.length ? recent.map(orderRow).join("") : `<div class="empty">No orders yet.</div>`;
   bindRows($("recentOrders"), openOrder);
+}
+function renderLeaderboards(){
+  const riders = STATE.riders
+    .map(r=>({ name:r.name||"Rider", ...(STATE.riderStats[r.id]||{deliveries:0,earnings:0}) }))
+    .sort((a,b)=>b.earnings-a.earnings).slice(0,5);
+  const vendors = STATE.vendors
+    .map(v=>({ name:v.name||v.email||"Vendor", ...(STATE.vendorStats[v.user_id]||{products:0,orders:0,earnings:0}) }))
+    .sort((a,b)=>b.earnings-a.earnings).slice(0,5);
+  const lb = (title, rows, right) => `<div class="section-title">${title}</div><div class="card" style="margin-bottom:22px">${
+    rows.length ? rows.map(right).join("") : `<div class="empty">No data yet.</div>`}</div>`;
+  $("leaderboards").innerHTML =
+    lb("Top riders", riders, r=>`<div class="row" style="cursor:default"><div class="avatar">${initials(r.name)}</div>
+      <div class="meta"><div class="t1">${esc(r.name)}</div><div class="t2">${r.deliveries} deliveries</div></div>
+      <div class="right"><div class="amt" style="color:var(--green)">${money(r.earnings)}</div></div></div>`)
+    + lb("Vendor earnings", vendors, v=>`<div class="row" style="cursor:default"><div class="avatar">${initials(v.name)}</div>
+      <div class="meta"><div class="t1">${esc(v.name)}</div><div class="t2">${v.products} products · ${v.orders} orders</div></div>
+      <div class="right"><div class="amt" style="color:var(--green)">${money(v.earnings)}</div></div></div>`);
 }
 
 /* ---------- Orders ---------- */
@@ -321,7 +382,9 @@ function renderOrderFilters(){
 }
 function renderOrders(){
   let list = STATE.orderFilter==="all"?STATE.orders:STATE.orders.filter(o=>o.status===STATE.orderFilter);
-  $("ordersList").innerHTML = list.length ? list.map(orderRow).join("") : `<div class="empty">No orders in this filter.</div>`;
+  const q=(($("orderSearch")&&$("orderSearch").value)||"").trim().toLowerCase();
+  if(q) list = list.filter(o=>[o.code,o.customer_name,o.customer_phone].some(f=>(f||"").toLowerCase().includes(q)));
+  $("ordersList").innerHTML = list.length ? list.map(orderRow).join("") : `<div class="empty">No orders found.</div>`;
   bindRows($("ordersList"), openOrder);
 }
 async function openOrder(id){
@@ -360,9 +423,15 @@ function renderProdCatOptions(){
   sel.value=cur;
 }
 function catName(id){ const c=STATE.categories.find(x=>x.id===id); return c?`${c.emoji||""} ${c.name}`:"Uncategorized"; }
+function renderProdVendorOptions(){
+  const sel=$("prodVendor"), cur=sel.value;
+  sel.innerHTML = `<option value="">All vendors</option>`+STATE.vendors.map(v=>`<option value="${v.user_id}">${esc(v.name||v.email||"Vendor")}</option>`).join("")+`<option value="__none">Unassigned</option>`;
+  sel.value=cur;
+}
 function renderProducts(){
-  const q=($("prodSearch").value||"").toLowerCase(), catF=$("prodCat").value;
-  let list=STATE.products.filter(p=>(!q||(p.name||"").toLowerCase().includes(q))&&(!catF||p.category_id===catF));
+  const q=($("prodSearch").value||"").toLowerCase(), catF=$("prodCat").value, venF=$("prodVendor").value;
+  let list=STATE.products.filter(p=>(!q||(p.name||"").toLowerCase().includes(q))&&(!catF||p.category_id===catF)
+    &&(!venF||(venF==="__none"?!p.vendor_id:p.vendor_id===venF)));
   const wrap=$("productsWrap");
   if(!list.length){ wrap.innerHTML=`<div class="empty">No products found.</div>`; return; }
   const groups={}; list.forEach(p=>(groups[p.category_id]=groups[p.category_id]||[]).push(p));
@@ -374,8 +443,12 @@ function renderProducts(){
   wrap.querySelectorAll("[data-stock]").forEach(b=>b.addEventListener("click",()=>toggleStock(b.dataset.stock)));
 }
 function pcard(p){
-  return `<div class="pcard"><div class="emoji">${p.emoji||"📦"}</div>
+  const media = p.image_url
+    ? `<img class="pimg" src="${p.image_url}" alt="${esc(p.name)}" loading="lazy"/>`
+    : `<div class="pemoji">${p.emoji||"📦"}</div>`;
+  return `<div class="pcard">${media}
     <div class="pname">${p.name}</div><div class="punit">${p.unit||""}</div>
+    <div class="punit" style="color:var(--brand);font-weight:700">🏪 ${esc(vendorName(p.vendor_id))}</div>
     <div class="prow"><span class="price">${money(p.price)}</span>${p.mrp&&p.mrp>p.price?`<span class="mrp">${money(p.mrp)}</span>`:""}</div>
     <div><span class="stock-tag ${p.in_stock?'in':'out'}">${p.in_stock?'In stock':'Out of stock'}</span></div>
     <div class="pactions">
@@ -434,6 +507,7 @@ async function deleteProduct(id){
 $("addProdBtn").addEventListener("click",()=>openProduct(null));
 $("prodSearch").addEventListener("input",renderProducts);
 $("prodCat").addEventListener("change",renderProducts);
+$("prodVendor").addEventListener("change",renderProducts);
 
 /* ---------- Riders ---------- */
 function renderRiderDot(){
@@ -505,6 +579,114 @@ function openRider(id){
   if($("rvApprove")) $("rvApprove").addEventListener("click",()=>setV("verified","Rider approved"));
   if($("rvReject")) $("rvReject").addEventListener("click",()=>{ if(confirm("Reject / suspend this rider?")) setV("rejected", v==="verified"?"Rider suspended":"Rider rejected"); });
 }
+
+/* ---------- Vendor requests ---------- */
+function renderRequests(){
+  const pending = STATE.requests.filter(r=>r.status==="pending");
+  const el=$("requestsList");
+  el.innerHTML = pending.length ? pending.map(reqRow).join("")
+    : `<div class="empty">No pending applications.</div>`;
+  el.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();setRequest(b.dataset.approve,"approved");}));
+  el.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();setRequest(b.dataset.reject,"rejected");}));
+  const d=$("reqDot"), nd=$("vendorNavDot");
+  if(pending.length){ d.textContent=pending.length; d.classList.remove("hidden"); nd.textContent=pending.length; nd.classList.remove("hidden"); }
+  else { d.classList.add("hidden"); nd.classList.add("hidden"); }
+}
+function reqRow(r){
+  return `<div class="row" style="cursor:default;align-items:flex-start">
+    <div class="avatar">${initials(r.name||r.email)}</div>
+    <div class="meta"><div class="t1">${esc(r.name||"New vendor")}</div>
+      <div class="t2">${esc(r.email||"—")} · ${esc(r.phone||"—")}</div>
+      <div class="t2">${esc(r.address||"")}</div></div>
+    <div class="right" style="display:flex;gap:8px">
+      <button class="btn btn-sm btn-danger" data-reject="${r.user_id}" style="width:auto">Reject</button>
+      <button class="btn btn-sm btn-green" data-approve="${r.user_id}" style="width:auto">Approve</button>
+    </div>
+  </div>`;
+}
+async function setRequest(userId, status){
+  const verb = status==="approved"?"Approve":"Reject";
+  if(status==="rejected" && !confirm("Reject this vendor application?")) return;
+  const { data, error } = await sb.rpc("admin_set_vendor_request", { p_user_id:userId, p_status:status });
+  if(error){ toast("Error: "+error.message); return; }
+  await loadAll();
+  toast(status==="approved"?"Vendor approved":"Application rejected");
+}
+
+/* ---------- Vendors ---------- */
+function renderVendors(){
+  const list = STATE.vendors;
+  $("vendorsList").innerHTML = list.length ? list.map(vendorRow).join("")
+    : `<div class="empty">No vendors yet. Tap “Add vendor” to give someone store access.</div>`;
+  $("vendorsList").querySelectorAll(".row[data-vid]").forEach(r=>r.addEventListener("click",()=>openVendorDetail(r.dataset.vid)));
+  $("vendorsList").querySelectorAll("[data-remove]").forEach(b=>
+    b.addEventListener("click", e=>{ e.stopPropagation(); removeVendor(b.dataset.remove, b.dataset.name); }));
+}
+function vendorRow(v){
+  const self = v.user_id===STATE.myUserId;
+  const s = STATE.vendorStats[v.user_id]||{products:0,orders:0,earnings:0};
+  return `<div class="row" data-vid="${v.user_id}">
+    <div class="avatar">${initials(v.name||v.email)}</div>
+    <div class="meta"><div class="t1">${esc(v.name||"Vendor")} ${self?'<span class="badge b-verified" style="margin-left:4px">You</span>':''}</div>
+      <div class="t2">${esc(v.email||"—")} · ${s.products} products · ${s.orders} orders</div></div>
+    <div class="right"><div class="amt" style="color:var(--green)">${money(s.earnings)}</div>
+      ${self?'' :`<button class="btn btn-sm btn-danger" data-remove="${v.user_id}" data-name="${esc(v.name||v.email||'')}" style="width:auto;margin-top:6px">Remove</button>`}</div>
+  </div>`;
+}
+function openVendorDetail(uid){
+  const v=STATE.vendors.find(x=>x.user_id===uid); if(!v)return;
+  const s=STATE.vendorStats[uid]||{products:0,orders:0,earnings:0};
+  const prods=STATE.products.filter(p=>p.vendor_id===uid);
+  // orders containing this vendor's products
+  const pids=new Set(prods.map(p=>p.id));
+  const ordIds=new Set(STATE.orderItems.filter(it=>pids.has(it.product_id)).map(it=>it.order_id));
+  const ords=STATE.orders.filter(o=>ordIds.has(o.id)).slice(0,10);
+  openModal(v.name||"Vendor", `
+    <div class="drow"><span class="k">Email</span><span class="v">${esc(v.email||"—")}</span></div>
+    <div class="drow"><span class="k">Joined</span><span class="v">${v.created_at?new Date(v.created_at).toLocaleDateString("en-IN"):"—"}</span></div>
+    <div class="mini-stats" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="mini"><div class="n">${s.products}</div><div class="l">Products</div></div>
+      <div class="mini"><div class="n">${s.orders}</div><div class="l">Orders</div></div>
+      <div class="mini"><div class="n accent">${money(s.earnings)}</div><div class="l">Earnings</div></div>
+    </div>
+    <div style="margin:14px 0 8px;font-weight:800;font-size:14px">Products (${prods.length})</div>
+    ${prods.length?prods.slice(0,30).map(p=>`<div class="item-line"><span>${p.emoji||"📦"} ${esc(p.name)}</span><span style="font-weight:700">${money(p.price)}</span></div>`).join(""):`<div class="empty" style="padding:14px">No products.</div>`}
+    <div style="margin:16px 0 8px;font-weight:800;font-size:14px">Recent orders (${ords.length})</div>
+    ${ords.length?ords.map(o=>`<div class="item-line"><span>#${o.code||o.id.slice(0,6)} · <span class="badge b-${o.status}">${o.status}</span></span><span style="font-weight:700">${money(o.total)}</span></div>`).join(""):`<div class="empty" style="padding:14px">No orders yet.</div>`}
+  `);
+}
+function openAddVendor(){
+  openModal("Add vendor", `
+    <p style="font-size:13.5px;color:var(--muted);line-height:1.5;margin-bottom:16px">
+      First create the login in <b>Supabase → Authentication → Add user</b> (email + password, Auto Confirm on).
+      Then enter the same email below to grant store access.</p>
+    <div class="form-grid">
+      <div class="full"><label>Vendor email</label><input id="v_email" type="email" placeholder="store@example.com"/></div>
+      <div class="full"><label>Display name</label><input id="v_name" placeholder="e.g. JonoJivan Store"/></div>
+    </div>
+    <button class="btn" id="v_save" style="width:100%;margin-top:18px">Grant access</button>`);
+  $("v_save").addEventListener("click", addVendorSubmit);
+}
+async function addVendorSubmit(){
+  const email=($("v_email").value||"").trim(), name=($("v_name").value||"").trim();
+  if(!email){ toast("Enter the vendor's email"); return; }
+  const btn=$("v_save"); btn.disabled=true; btn.textContent="Granting…";
+  const { data, error } = await sb.rpc("admin_add_vendor_by_email", { p_email:email, p_name:name });
+  btn.disabled=false; btn.textContent="Grant access";
+  if(error){ toast("Error: "+error.message); return; }
+  if(data==="NOT_FOUND"){ toast("No Supabase Auth user with that email — create it first"); return; }
+  closeModal(); await loadAll(); toast("Vendor added");
+}
+async function removeVendor(userId, name){
+  if(userId===STATE.myUserId){ toast("You can't remove your own access"); return; }
+  if(!confirm(`Remove "${name}" as a vendor? They will lose access to the vendor app.`)) return;
+  const { error } = await sb.from("vendors").delete().eq("user_id", userId);
+  if(error){ toast("Error: "+error.message); return; }
+  STATE.vendors = STATE.vendors.filter(v=>v.user_id!==userId);
+  renderVendors(); toast("Vendor removed");
+}
+$("addVendorBtn").addEventListener("click", openAddVendor);
+$("orderSearch").addEventListener("input", renderOrders);
 
 /* ---------- Modal + utils ---------- */
 function openModal(title, bodyHtml){
