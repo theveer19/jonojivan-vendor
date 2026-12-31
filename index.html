@@ -172,7 +172,7 @@
     <button class="btn btn-sm btn-ghost" id="refreshBtn">↻ Refresh</button>
     <button class="btn btn-sm" style="background:rgba(255,255,255,.15);width:auto" id="logoutBtn">Logout</button>
   </div>
-  <div class="warnbar hidden" id="notVendorWarn">⚠️ This account isn't an approved vendor, so orders and products can't be edited. Sign in with a vendor account.</div>
+  <div class="warnbar hidden" id="notVendorWarn">⚠️ This account isn't an admin or vendor, so orders and products can't be edited. Sign in with an admin account.</div>
   <nav class="nav">
     <button data-tab="dashboard" class="active">Dashboard</button>
     <button data-tab="orders">Orders</button>
@@ -291,8 +291,11 @@ async function loadAll(){
   computeRiderStats(); computeVendorStats();
   renderDashboard(); renderOrderFilters(); renderOrders(); renderProdCatOptions(); renderProdVendorOptions(); renderProducts();
   renderRiderFilters(); renderRiders(); renderRiderDot(); renderVendors(); renderRequests();
+  let amAdmin=false;
+  if(STATE.myUserId){ try { const {data:ar}=await sb.from("admins").select("user_id").eq("user_id",STATE.myUserId).maybeSingle(); amAdmin=!!ar; } catch(e){} }
+  STATE.isAdmin=amAdmin;
   const amVendor = STATE.myUserId && STATE.vendors.some(v=>v.user_id===STATE.myUserId);
-  $("notVendorWarn").classList.toggle("hidden", !!amVendor);
+  $("notVendorWarn").classList.toggle("hidden", !!(amVendor||amAdmin));
 }
 function computeRiderStats(){
   const m={};
